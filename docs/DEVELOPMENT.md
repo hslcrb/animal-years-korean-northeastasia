@@ -235,4 +235,30 @@ Playwright는 실행 환경의 기존 설치, Chromium은 `/tmp/chromium`을 사
 
 ### 이번 개편의 배포 상태
 
-이 단락 작성 시 로컬 검증은 완료됐으며 main 반영과 새 실서비스 확인은 다음 기록으로 이어진다. 이전 버전의 성공을 새 화면 배포의 증거로 사용하지 않는다. 기존 Workers Builds 연결을 그대로 사용하며 수동 배포나 인프라 설정 변경은 필요하지 않다.
+검증한 전체 Git tree `e07cf62bca77d4cf4d90c7b152a81ebff88cd1f9`와 GitHub에 만든 tree가 정확히 일치하는 것을 확인한 뒤, main을 이전 SHA에 대한 compare-and-swap 방식으로 갱신했다. 강제 갱신을 사용하지 않았다. 새 커밋은 [`5045f3f873539c94110991b3777c416da42ee207`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/5045f3f873539c94110991b3777c416da42ee207)이다.
+
+| 항목 | 결과 |
+|---|---|
+| 자동 Build ID | `4a6f7b2b-ad76-49a5-9808-8b7117a2e203` |
+| 시작 방식 | `push_event` |
+| 생성 시각 | 2026-12-07 15:11:58.506 KST |
+| 성공 시각 | 2026-12-07 15:12:42.647 KST |
+| Worker Version | `5ccdba27-0b7f-41b0-a19a-bcdb111a49b9` |
+| 활성 Deployment | `be23eaf0-f486-40c7-a5e3-5520c2e835fb` |
+| 운영 트래픽 | 새 Version 100% |
+| 명령 | `npx --yes cf@1.0.0-rc.6 deploy ./dist`, `--force` 없음 |
+
+기존 Workers Builds 연결이 main 변경을 스스로 감지했다. 수동 build 시작, 인프라 수정, GitHub Actions 추가 없이 완료됐다.
+
+15:13 KST, 세 호스트에서 각각 `/`, `/version.json`, `/src/app.mjs`, `/legacy/`, `/legacy/src/app.mjs`를 조회했다. 총 15개 HTTPS 응답이 모두 200이었다. Python의 기본 SSL 인증서 검증을 유지했고 전용 인증서 세 개도 모두 active였다.
+
+- 새 루트 제목은 `육십갑자 · 직접 잇기`이며 `#matrix`와 `/src/app.mjs`를 포함한다.
+- 구버전 제목은 `간지의 시간 · 초기 버전 보관본`이며 `#time-wheel`과 `/legacy/src/app.mjs`를 포함한다.
+- 각 앱 모듈은 `text/javascript`로 제공된다.
+- 세 `version.json` 모두 위 전체 SHA와 `builtAt: 2026-12-07T06:12:27.162Z`, `Cache-Control: no-store`를 반환한다.
+- 세 호스트의 새 HTML SHA-256은 `047d699ad2b946aa38e1efec18aafa0e059ed5cd9c724109fce2e2319c61da66`으로 같다.
+- 세 호스트의 구버전 HTML SHA-256은 `051c5942fc83d4ab47fcd16cb798f9f871b691ce9d7a23afb7673e7ec5ed3e1f`로 같다.
+
+15:13:46 KST에는 실제 운영 URL을 Chromium 모바일 크기로 열어 병오와 60개 교차점, 직접 잇기의 갑자 정답, 공식 링크 10개, 구버전의 갑자 표시와 새 화면 복귀를 다시 조작했다. 런타임 예외와 실패한 자산 요청은 모두 0건이었다. 개발 브라우저가 실행 환경의 프록시 CA를 기본 신뢰 목록으로 읽지 못하므로 이 동작 확인에서만 인증서 오류 무시 옵션을 사용했다. TLS 유효성은 그 옵션이 아니라 위의 기본 SSL 검증과 active 인증서 상태로 확인했다.
+
+마지막 변경은 이 검증 증거와 README 완료 상태를 기록하는 문서 정리다. 운영 앱 코드·스타일·정적 자산은 검증 커밋 이후 바뀌지 않았다. 마지막 문서 커밋도 기존 main 자동 배포로 반영한 뒤 세 주소의 최신 전체 SHA 일치를 확인한다. 이 문서의 고정 SHA와 ID는 시점별 증거이며 미래의 최신 배포를 뜻하지 않는다.
