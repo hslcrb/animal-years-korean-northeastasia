@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="22" viewBox="0 0 252 22" role="img" aria-labelledby="badge-title">
+  <title id="badge-title">Cloudflare Workers: main 변경에 따른 자동 배포</title>
+  <rect width="252" height="22" rx="5" fill="#2D4054"/>
+  <path d="M76 0H247Q252 0 252 5V17Q252 22 247 22H76Z" fill="#FBEAD9"/>
+  <rect x="0.5" y="0.5" width="251" height="21" rx="4.5" fill="none" stroke="#2D4054" stroke-opacity="0.12"/>
+  <g font-family="&#x27;Pretendard GOV Variable&#x27;, &#x27;Pretendard Variable&#x27;, &#x27;Noto Sans KR&#x27;, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="38" y="14.5" fill="#FFFFFF">Cloudflare</text>
+    <text x="164" y="14.5" fill="#253B50">Workers · main 자동 배포</text>
+  </g>
+</svg>

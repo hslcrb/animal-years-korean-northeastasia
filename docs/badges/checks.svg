@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="22" viewBox="0 0 176 22" role="img" aria-labelledby="badge-title">
+  <title id="badge-title">검증 기록: 계산 모델 14개, 현재 화면 14개, 초기 화면 14개 통과. 실시간 상태가 아닙니다.</title>
+  <rect width="176" height="22" rx="5" fill="#2D4054"/>
+  <path d="M72 0H171Q176 0 176 5V17Q176 22 171 22H72Z" fill="#E1EFE9"/>
+  <rect x="0.5" y="0.5" width="175" height="21" rx="4.5" fill="none" stroke="#2D4054" stroke-opacity="0.12"/>
+  <g font-family="&#x27;Pretendard GOV Variable&#x27;, &#x27;Pretendard Variable&#x27;, &#x27;Noto Sans KR&#x27;, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="36" y="14.5" fill="#FFFFFF">검증 기록</text>
+    <text x="124" y="14.5" fill="#253B50">14 + 14 + 14</text>
+  </g>
+</svg>

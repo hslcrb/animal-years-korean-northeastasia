@@ -20,6 +20,8 @@
 2. [docs/SOURCES.md](docs/SOURCES.md): 공식 자료와 각 자료가 뒷받침하는 범위.
 3. [docs/DESIGN.md](docs/DESIGN.md): 화면과 상호작용의 설계 원칙.
 4. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): 작업 기록과 검증 결과. 파일이 아직 없다면 현재 작업부터 작성한다.
+5. [docs/DOMAINS.md](docs/DOMAINS.md), [docs/OPERATIONS.md](docs/OPERATIONS.md): 접속 주소·한글 도메인·자동 배포·운영 확인 절차.
+6. [docs/PROJECT_STORY.md](docs/PROJECT_STORY.md): 제작자가 직접 밝힌 2026년 12월 7일 5교시 수업의 제작 계기.
 
 ## 계산과 교육 내용
 

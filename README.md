@@ -1,7 +1,23 @@
-# animal-years-korean-northeastasia
-인터랙티브 육십갑자
+# 육십갑자 · 직접 잇기
 
-## 간지의 시간
+[![버전 2.0.0](docs/badges/version.svg)](package.json)
+[![Cloudflare Workers · main 자동 배포](docs/badges/deploy.svg)](docs/OPERATIONS.md)
+[![검증 기록: 계산 14 · 현재 화면 14 · 초기 화면 14](docs/badges/checks.svg)](docs/DEVELOPMENT.md)
+[![공식 자료 10건](docs/badges/sources.svg)](docs/SOURCES.md)
+[![초기 버전 V1 보존](docs/badges/legacy.svg)](https://interactive.art.sexagenary-cycle.rhee.life/legacy/)
+[![제작 계기: 2026년 12월 7일 5교시 수업](docs/badges/classroom.svg)](docs/PROJECT_STORY.md)
+
+**[학습 화면](https://interactive.art.sexagenary-cycle.rhee.life/) · [구버전](https://interactive.art.sexagenary-cycle.rhee.life/legacy/) · [접속 안내](docs/DOMAINS.md) · [운영 안내](docs/OPERATIONS.md) · [문서 목록](docs/README.md) · [개발기](docs/DEVELOPMENT.md)**
+
+배지는 프로젝트 구성과 2026년 12월 7일에 완료한 검증 기록을 표시합니다. 실제 운영 커밋은 [version.json](https://interactive.art.sexagenary-cycle.rhee.life/version.json)에서 확인할 수 있습니다.
+
+## 시작은 5교시 수업
+
+**2026년 12월 7일 5교시, 선생님의 육십갑자 가르침과 직접 해 보라는 권유에서 감명과 영감을 받아 시작한 프로젝트입니다.** 수업에서 배운 규칙을 손으로 연결하며 확인할 수 있는 학습 아트로 만들었습니다. 첫 원형 다이얼에서 지금의 연결판으로 바뀐 과정도 [제작 계기](docs/PROJECT_STORY.md)에 남깁니다.
+
+## 프로젝트
+
+저장소는 `hslcrb/animal-years-korean-northeastasia`이며, 초기 원형 다이얼의 이름은 **간지의 시간**입니다.
 
 **가로의 천간 10개와 세로의 지지 12개를 직접 이어 보는 학습 아트**입니다. 선택한 동물과 짝을 이루는 다섯 간지를 파스텔 선으로 살펴보고, ‘직접 잇기’에서 천간과 지지를 골라 연결합니다. 설명은 필요한 순간에 짧게 보여 주고 공식 자료는 별도 창에서 확인합니다.
 
@@ -11,7 +27,7 @@
 
 ## 접속 주소와 현재 상태
 
-**격자 연결 화면 개편과 자동 배포를 완료했습니다.** 2026년 12월 7일 15:13 KST, 세 주소의 새 화면·구버전·각 앱 모듈·version.json 총 15개 HTTPS 응답이 모두 200이고, 배포 SHA가 main의 `5045f3f873539c94110991b3777c416da42ee207`와 일치하는 것을 확인했습니다. main 변경만으로 기존 Workers Builds가 새 버전을 자동 배포했습니다. 이 SHA는 해당 시점의 증거이며 이후 문서 커밋도 같은 경로로 배포됩니다. 자세한 결과는 [개발기](docs/DEVELOPMENT.md)에 남깁니다.
+**현재 연결판과 구버전을 세 주소에서 제공합니다.** GitHub `main` 변경을 Cloudflare Workers Builds가 감지해 자동 배포합니다. 확인 시각별 커밋·빌드·HTTPS 검증 결과는 [개발기](docs/DEVELOPMENT.md), 한글 주소와 연도 공유 예시는 [도메인·접속 안내](docs/DOMAINS.md), 유지보수 절차는 [운영 안내](docs/OPERATIONS.md)에 정리했습니다.
 
 | 주소 | 현재 버전 | 초기 버전 |
 |---|---|---|
@@ -73,6 +89,20 @@
 국립중앙박물관, 한국학중앙연구원, 우주항공청, 한국천문연구원, 홍콩천문대, 국가유산진흥원, 도쿄국립박물관 등의 공개 자료를 참고한 독립 학습 작품입니다. 해당 기관의 인증·후원을 받았다는 의미는 아닙니다. 상세 범위는 [docs/SOURCES.md](docs/SOURCES.md)에서 확인할 수 있습니다.
 
 한글과 영문의 기본 글꼴은 **Pretendard GOV Variable**입니다. 공식 서브셋과 SIL OFL을 함께 자체 호스팅하며, [글꼴 출처·파일 검증·문자 추가 안내](public/fonts/README.md)를 제공합니다. 앱의 기본 조작은 외부 CDN을 호출하지 않습니다.
+
+## 문서 바로 찾기
+
+| 궁금한 내용 | 문서 |
+|---|---|
+| 어디에서 시작됐나요? | [수업에서 시작한 제작 계기](docs/PROJECT_STORY.md) |
+| 한글 주소·구버전·연도 링크는 어떻게 쓰나요? | [도메인과 접속 안내](docs/DOMAINS.md) |
+| main 자동 배포와 운영 버전은 어떻게 확인하나요? | [배포와 운영 안내](docs/OPERATIONS.md) |
+| 어떤 자료를 근거로 만들었나요? | [공식 자료와 해석 범위](docs/SOURCES.md) |
+| 화면을 왜 이렇게 바꿨나요? | [현재 화면 설계](docs/DESIGN.md) |
+| 21st.dev의 어떤 코드를 가져왔나요? | [컴포넌트 출처·개조·라이선스](docs/COMPONENTS.md) |
+| 구현·수정·검증·배포의 전체 과정은? | [세부 개발기](docs/DEVELOPMENT.md) |
+
+전체 경로와 문서 읽는 순서는 [문서 목록](docs/README.md)에서도 확인할 수 있습니다.
 
 ## 로컬 실행과 검증
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="135" height="22" viewBox="0 0 135 22" role="img" aria-labelledby="badge-title">
+  <title id="badge-title">초기 버전 V1 보존</title>
+  <rect width="135" height="22" rx="5" fill="#2D4054"/>
+  <path d="M72 0H130Q135 0 135 5V17Q135 22 130 22H72Z" fill="#ECE6F7"/>
+  <rect x="0.5" y="0.5" width="134" height="21" rx="4.5" fill="none" stroke="#2D4054" stroke-opacity="0.12"/>
+  <g font-family="&#x27;Pretendard GOV Variable&#x27;, &#x27;Pretendard Variable&#x27;, &#x27;Noto Sans KR&#x27;, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="36" y="14.5" fill="#FFFFFF">초기 버전</text>
+    <text x="103.5" y="14.5" fill="#253B50">V1 보존</text>
+  </g>
+</svg>

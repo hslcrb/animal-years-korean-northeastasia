@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="22" viewBox="0 0 110 22" role="img" aria-labelledby="badge-title">
+  <title id="badge-title">버전 2.0.0</title>
+  <rect width="110" height="22" rx="5" fill="#2D4054"/>
+  <path d="M58 0H105Q110 0 110 5V17Q110 22 105 22H58Z" fill="#E7EDF8"/>
+  <rect x="0.5" y="0.5" width="109" height="21" rx="4.5" fill="none" stroke="#2D4054" stroke-opacity="0.12"/>
+  <g font-family="&#x27;Pretendard GOV Variable&#x27;, &#x27;Pretendard Variable&#x27;, &#x27;Noto Sans KR&#x27;, Arial, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="29" y="14.5" fill="#FFFFFF">version</text>
+    <text x="84" y="14.5" fill="#253B50">2.0.0</text>
+  </g>
+</svg>
