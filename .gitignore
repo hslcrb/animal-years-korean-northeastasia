@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.wrangler/
+.cloudflare/
+test-results/
+.DS_Store
+.env
+.env.*
