@@ -4,6 +4,8 @@
 
 제작자가 직접 밝힌 계기는 **2026년 12월 7일 5교시 수업**이다. 선생님이 육십갑자를 가르치고 직접 해 보라고 권유하신 데서 감명과 영감을 받아 이 프로젝트를 시작했다. 이 문서는 그 계기와 이후의 실제 구현·수정·검증·배포 기록을 함께 보존한다. 배경 설명은 [PROJECT_STORY.md](PROJECT_STORY.md), 문서 전체의 길잡이는 [문서 목록](README.md)에 있다.
 
+**최신 기록:** [수업의 계기·도메인 문서·README 배지](#2026-12-07-수업의-계기-도메인-문서-readme-배지-보강) · [이번 문서의 자동 배포 확인](#github-반영과-자동-배포-확인)
+
 ## 2026-12-07 · 공식 자료 조사부터 인터랙티브 학습 아트 구축까지
 
 시간은 별도로 표시하지 않는 한 Asia/Seoul 기준이다. 실제 검증을 끝낸 항목과 진행 중인 배포를 구분해 기록한다.
@@ -342,7 +344,7 @@ Playwright는 실행 환경의 기존 설치, Chromium은 `/tmp/chromium`을 사
 
 | 확인한 항목 | 이번 결과 |
 |---|---|
-| 수정·추가 Markdown 7개 | 상대경로와 문서 앵커 120건이 존재하는 대상과 연결됨 |
+| 수정·추가 Markdown 7개 | 초안 120건과 후속 기록을 포함한 최종 123건의 상대경로·문서 앵커 검증 통과 |
 | SVG 배지 6개 | XML 해석, `role=img`, 제목, viewBox, 높이 22px 확인 |
 | SVG 외부 의존 | 이미지·외부 참조·스크립트·필터 없음 |
 | 배지 실제 표시 | Chromium의 넓은 행·320px 행에서 이미지 12개 정상 로드, 한글 깨짐·잘림 없음 |
@@ -353,4 +355,35 @@ Playwright는 실행 환경의 기존 설치, Chromium은 `/tmp/chromium`을 사
 
 배지의 텍스트 실제 경계를 계측했으며 각 패널 안에 최소 2px 이상 여백이 있었다. README의 대체 텍스트와 연결 문서도 대조했다. 이 시각 검증 자료는 `test-results/badges/`에 두며 앱 회귀 검증 횟수에 합산하지 않는다.
 
-운영 주소의 HTTPS와 전체 commit 일치는 GitHub 반영 뒤 따로 확인해 아래에 기록한다.
+운영 주소의 HTTPS와 전체 commit 일치를 확인한 결과는 다음 절에 기록한다.
+
+
+### GitHub 반영과 자동 배포 확인
+
+Markdown 7개와 SVG 배지 6개, 총 13개 파일을 반영했다. 로컬에서 검증한 tree와 GitHub Git Data API로 만든 tree가 `f32869eddc8c70aafbd90f0fe81bbbf52e8f3aaa`로 일치했다. 기존 main의 전체 SHA를 조건으로 둔 갱신을 사용했으며 강제 갱신 없이 반영했다. 이후 원격 main을 가져와 같은 tree임을 확인하고 로컬 작업 상태도 맞췄다.
+
+| 항목 | 실제 확인 결과 |
+|---|---|
+| 문서 커밋 | [`e7409e7c046b3490859b02b357220ca07ff003b4`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/e7409e7c046b3490859b02b357220ca07ff003b4) |
+| 자동 Build | `7976e3c4-266f-4d7f-97b8-fda0debdffe7` |
+| 시작 방식·최종 상태 | `push_event`, `stopped` / `success` |
+| Build 생성 | 2026-12-07 15:30:01.517 KST |
+| Build 성공 | 2026-12-07 15:30:50.971 KST |
+| 활성 Worker Version | `69ae1eba-137d-486b-9be3-b178e457852e` |
+| 활성 Deployment | `bbab1150-af20-48e0-ab76-b8f01483f91f` |
+| Deployment 생성 | 2026-12-07 15:30:47.018 KST |
+| 운영 트래픽 | 위 Version 100% |
+| 배포 명령 | `npx --yes cf@1.0.0-rc.6 deploy ./dist`, `--force` 없음 |
+| version.json builtAt | `2026-12-07T06:30:42.408Z`, 한국 시각 15:30:42.408 |
+| 실제 HTTPS 확인 완료 | 2026-12-07 15:31:21.492 KST |
+
+기존 Workers Builds 연결이 main 변경을 감지했다. 수동 build 시작이나 trigger·도메인·인증서 구성 변경 없이 자동 배포가 끝났다.
+
+Python의 기본 SSL 인증서 검증으로 세 호스트의 `/version.json`, `/`, `/legacy/`를 확인했다. 총 9개 응답이 모두 200이었고, 세 버전 파일의 전체 SHA는 위 문서 커밋과 일치했다. `builtAt`과 `Cache-Control: no-store`도 같았다. HTTP 조회를 끝낸 뒤 원격 main을 다시 읽어 확인 도중 다른 커밋으로 바뀌지 않았음을 확인했다.
+
+| 보존 확인 | 세 주소에서 일치한 결과 |
+|---|---|
+| 새 연결판 `/` | 8,871바이트, SHA-256 `047d699ad2b946aa38e1efec18aafa0e059ed5cd9c724109fce2e2319c61da66` |
+| 초기 다이얼 `/legacy/` | 17,165바이트, SHA-256 `051c5942fc83d4ab47fcd16cb798f9f871b691ce9d7a23afb7673e7ec5ed3e1f` |
+
+두 HTML은 앞서 검증한 기능 배포와 바이트 단위로 같다. 이번 후속 기록은 이 결과와 도메인·운영 안내의 확인 시각을 문서에 남기는 변경이다. 고정 SHA는 해당 시점의 배포 증거로 보존하며 이후 최신 버전은 원격 main과 각 `/version.json`을 비교한다.

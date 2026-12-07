@@ -2,7 +2,7 @@
 
 **세 주소에서 같은 육십갑자 학습 앱을 이용할 수 있습니다.** 주소 뒤에 `/legacy/`를 붙이면 원형 다이얼을 사용한 초기 버전이 열립니다. 수업에서 바로 보여 주거나 특정 연도를 공유할 때 이 문서의 링크를 사용하세요.
 
-이 문서는 **2026년 12월 7일 15:15 KST(Asia/Seoul)**의 확인 기록을 기준으로 작성했습니다. 당시 저장소의 main 기준 커밋은 [`00c2f0295a451a25f0bc3a39da43b1f3e3ca1c07`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/00c2f0295a451a25f0bc3a39da43b1f3e3ca1c07)입니다. 이후 배포가 계속되므로 이 고정 값이 앞으로도 최신이라는 뜻은 아닙니다. 실제 확인 과정은 [개발기](DEVELOPMENT.md), 현재 배포를 확인하는 방법은 아래의 [버전 확인](#현재-배포-버전-확인)에 있습니다.
+이 문서는 **2026년 12월 7일 15:31 KST(Asia/Seoul)**의 확인 기록을 기준으로 작성했습니다. 당시 저장소의 main 기준 커밋은 [`e7409e7c046b3490859b02b357220ca07ff003b4`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/e7409e7c046b3490859b02b357220ca07ff003b4)입니다. 이후 배포가 계속되므로 이 고정 값이 앞으로도 최신이라는 뜻은 아닙니다. 실제 확인 과정은 [개발기](DEVELOPMENT.md), 현재 배포를 확인하는 방법은 아래의 [버전 확인](#현재-배포-버전-확인)에 있습니다.
 
 ## 바로 접속하기
 
@@ -90,7 +90,7 @@ HTTPS는 브라우저와 사이트 사이의 통신을 보호하고, 인증서�
 
 새 버전이 반영됐는지 확인하려면 **그때의 GitHub main 전체 SHA**와 세 상태 파일의 `commit`을 비교합니다. 빌드 중에는 main보다 배포가 늦을 수 있으므로 값이 한 번 다르다는 이유만으로 원인을 확정하지 않습니다. 배포 완료 기록과 함께 비교하세요. `version.json`에는 `Cache-Control: no-store`를 설정했습니다. [헤더 원본](../public/_headers)
 
-이 문서 상단의 `00c2f029…`는 2026년 12월 7일 15:15 KST의 main 기준입니다. 새 연결 화면의 기능 배포는 앞선 커밋 [`5045f3f873539c94110991b3777c416da42ee207`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/5045f3f873539c94110991b3777c416da42ee207)에서 검증했고, `00c2f029…`는 그 운영 증거를 정리한 후속 문서 커밋입니다. 기능 배포와 문서 정리의 커밋이 다르다는 사실을 구분해 기록합니다. [시점별 검증 기록](DEVELOPMENT.md)
+이 문서 상단의 `e7409e7c…`는 2026년 12월 7일 15:31 KST에 확인한 main 기준입니다. 새 연결 화면의 기능 배포는 앞선 커밋 [`5045f3f873539c94110991b3777c416da42ee207`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/5045f3f873539c94110991b3777c416da42ee207)에서 검증했고, `e7409e7c…`는 수업의 제작 계기·도메인 안내·README 배지 등을 보강한 문서 커밋입니다. 이 문서 배포 뒤에도 세 호스트의 새 화면과 구버전 HTML은 기능 배포 때와 바이트 단위로 같았습니다. [시점별 검증 기록](DEVELOPMENT.md)
 
 ## 접속이 잘 안 될 때
 
