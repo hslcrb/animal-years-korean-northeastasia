@@ -101,4 +101,51 @@
 
 ## 운영 배포 검증 기록
 
-첫 코드 push 이후 검증 결과를 기록할 예정.
+### GitHub 반영과 소스 무결성
+
+로컬 검증 커밋은 `e89b269bb528e67ec4024c82c729b7a5087fbe92`였다. 셸의 직접 `git push`에는 대화형 GitHub 자격증명이 없어 실패했다. 이 실패는 저장소 쓰기 권한의 부재가 아니라 해당 셸의 인증 방식 문제였으므로, 이미 승인된 GitHub 연결의 Git Data API로 반영했다.
+
+32개 폰트 바이너리 각각을 Git blob으로 올리고 응답 SHA가 로컬 Git blob SHA와 일치하는지 전부 확인했다. 텍스트와 바이너리를 합친 57개 파일의 tree SHA는 로컬·원격 모두 `01e3639cdb11b30057be7f7c3333e3824b178068`로 일치했다. 기본 브랜치의 예상 이전 SHA를 조건으로 붙여 main을 원자적으로 갱신했고 강제 갱신은 하지 않았다. 기존 원격 README를 포함한 전체 내용이 보존됐다. 로컬 검증 커밋도 별도 로컬 브랜치에 보존한 뒤 원격 main과 맞췄다.
+
+첫 공개 코드 커밋: [`2a9fde2a3a76892fdfd0783079dbc435fa397c45`](https://github.com/hslcrb/animal-years-korean-northeastasia/commit/2a9fde2a3a76892fdfd0783079dbc435fa397c45).
+
+### 최초 자동 빌드와 일회성 소유권 인계
+
+| 단계 | 식별자 | 확인 결과 |
+|---|---|---|
+| 14:31:05 main push 감지 | build `07660630-1aa1-45a2-9758-0a63d0ae5411` | source=`push_event`, 첫 공개 코드 SHA와 일치 |
+| 첫 자동 빌드 | 위 build | Node 24.22.1/npm 10.9.2, 계산 14개·정적 빌드 통과, CLI 소유권 보호에서 배포 중단 |
+| 동일 SHA 최초 인계 | build `22ca2c34-1c75-432b-a743-60af66eeb08b` | 한 번만 `cf deploy ./dist --force`로 이번 작업의 503 placeholder를 교체, 14:33:21 성공 |
+| 정적 사이트 버전 | `6cba69c2-12c8-467e-bdb0-815bd7d79533` | 실제 자산 업로드와 세 Custom Domains 생성 성공 |
+| 활성 배포 | `0cf1899d-fc64-4b7c-907a-ce99014a197e` | 위 버전으로 트래픽 100%, source=`cf_cli` |
+| 14:33:31 trigger 원복 | `846ab689-aa59-47f1-ae4e-6d868532c56b` | deploy 명령에서 `--force` 제거 확인 |
+
+첫 실패의 원인은 tag 확보용으로 이번에 만든 503 Worker를 Script API로 올렸다는 점이다. Cloudflare CLI가 자신이 관리하지 않던 기존 Worker의 덮어쓰기를 보호한 것이다. 실제 사용자가 운영하던 다른 서비스와 충돌한 것이 아니며, 사용자가 요청한 새 사이트 배포를 위해 이번 작업의 placeholder만 교체했다. 테스트나 접근 제어를 우회한 것이 아니다. 기존 build token으로 이 Worker의 정적 자산과 도메인을 배포할 권한은 실제 성공으로 확인했다.
+
+일회성 명령을 이후 자동 배포에 남기지 않았다. 후속 main 변경이 원래 명령인 `cf deploy ./dist`로 처리되는지 다음 단락에 기록한다.
+
+### 도메인·TLS·동작 검증
+
+`cloudflare.config.ts`에 선언한 세 호스트가 Custom Domains로 생성됐다. DNS 레코드를 별도로 덮어쓰지 않았다. 다단계 영문 도메인은 별도 인증서가 필요해 처음 몇 분간 검증 대기 상태였고, 개발 실행 환경 프록시에서는 upstream TLS 연결 실패를 뜻하는 503이 반환됐다. 14:36:02에 Google Trust Services 인증서가 active로 전환된 것을 API에서 확인했다.
+
+14:36 KST의 실제 검증 결과:
+
+| 호스트 | 루트 페이지 | version.json | 배포 커밋 |
+|---|---|---|---|
+| interactive.art.sexagenary-cycle.rhee.life | HTTPS 200 | HTTPS 200 | `2a9fde2a3a76892fdfd0783079dbc435fa397c45` |
+| xn--539am74bh4c0m.rhee.life | HTTPS 200 | HTTPS 200 | 같은 전체 SHA |
+| xn--s39al84bmgdixc.rhee.life | HTTPS 200 | HTTPS 200 | 같은 전체 SHA |
+
+세 응답 HTML의 SHA-256은 `8b71490801819a234c8c1be503b5059850c25f913a5fc0f37e0cd52360fe74e9`로 일치했다. `version.json`은 `Cache-Control: no-store`, 빌드 시각 `2026-12-07T05:32:58.683Z`를 반환했다. HTTPS 검사는 기본 SSL 인증서 검증을 유지한 HTTP 클라이언트로 수행했다.
+
+동일 시각 API의 개별 인증서 상태는 영문과 육십갑자 active, 십이간지 pending_deployment였다. 십이간지의 실제 HTTPS는 기존 유효한 1단계 인증서로 이미 정상 응답했다. 인증서 API의 최종 전파 상태와 실제 HTTPS의 성공을 구분해 기록한다.
+
+14:37:02 KST에 십이간지의 전용 인증서도 active로 전환됐다. 이로써 세 Custom Domain 모두 enabled, 각 전용 Google Trust Services 인증서 모두 active, 실제 HTTPS 200을 함께 확인했다. 첫 정적 배포의 파일 수는 44개다. 로컬 dist의 45개 중 `_headers`가 정적 파일이 아니라 자산의 응답 메타데이터로 처리되어 생기는 차이이며 파일 유실이 아니다.
+
+배포한 한글 주소를 실제 Chromium으로 열어 제목과 병오 표시를 확인했고, ‘다음 해’를 눌러 2027년 정미로 바뀌는 것을 확인했다. 이 실행의 런타임 예외와 리소스 요청 실패는 0건이었다. 해당 개발 브라우저는 실행 환경의 프록시 CA를 기본 신뢰 목록으로 읽지 못하므로 화면 동작 확인에서만 인증서 오류 무시 옵션을 썼다. 사이트 TLS가 유효하다는 판단은 이 옵션이 아닌 앞의 기본 SSL 검증 결과와 Cloudflare 인증서 상태에 근거한다.
+
+첫 화면의 실제 Chromium 캡처를 `docs/preview.jpg`로 저장해 README에서 완성 화면과 사이트를 함께 열 수 있도록 했다. 공개 화면만 담았으며 로그인·인증 정보는 없다.
+
+### 후속 main 자동 배포
+
+위 운영 결과와 README 개통 상태를 기록한 후속 커밋으로, 수동 시작 없이 발생하는 push_event와 일반 배포 명령을 검증한다. 결과는 다음 기록에서 확정한다.

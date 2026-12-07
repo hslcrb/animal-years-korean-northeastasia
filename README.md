@@ -7,15 +7,17 @@
 
 처음 접하는 사람도 손으로 움직여 규칙을 발견하는 것을 목표로 합니다. 별도의 계정이나 입력한 생일의 서버 전송 없이 브라우저에서 동작하는 정적 사이트입니다.
 
+[![간지의 시간 첫 화면: 천간과 지지의 두 고리, 2026년 병오, 연도 조작부](docs/preview.jpg)](https://interactive.art.sexagenary-cycle.rhee.life/)
+
 ## 접속 주소와 배포 상태
 
-**현재 상태: 구축 및 배포 검증 중.** 아래 세 주소의 연결, HTTPS 응답과 `main` 기반 자동 배포를 확인한 뒤 이 상태를 갱신합니다. 주소가 문서에 있다는 이유만으로 개통이 확인된 것은 아닙니다.
+**현재 상태: 세 주소 모두 개통.** 2026년 12월 7일 14:36 KST, 세 주소의 페이지와 `version.json`이 모두 HTTPS 200으로 응답하고 동일한 배포 커밋을 제공하는 것을 확인했습니다. `main` push 자동 감지와 첫 배포를 완료했으며, 문서 후속 변경이 일반 배포 명령으로 자동 반영되는 과정까지 확인하고 있습니다.
 
 | 용도 | 요청된 주소 | 배포 상태 |
 |---|---|---|
-| 영문 대표 주소 | [interactive.art.sexagenary-cycle.rhee.life](https://interactive.art.sexagenary-cycle.rhee.life/) | 검증 중 |
-| 한글 주소 | [육십갑자.rhee.life](https://육십갑자.rhee.life/) | 검증 중 |
-| 한글 주소 | [십이간지.rhee.life](https://십이간지.rhee.life/) | 검증 중 |
+| 영문 대표 주소 | [interactive.art.sexagenary-cycle.rhee.life](https://interactive.art.sexagenary-cycle.rhee.life/) | HTTPS 200 확인 |
+| 한글 주소 | [육십갑자.rhee.life](https://xn--539am74bh4c0m.rhee.life/) | HTTPS 200 확인 |
+| 한글 주소 | [십이간지.rhee.life](https://xn--s39al84bmgdixc.rhee.life/) | HTTPS 200 확인 |
 
 육십갑자의 영어 표현은 **sexagenary cycle**입니다. 한글 도메인은 국제화 도메인(IDN)으로 처리하며, DNS에서 쓰는 ASCII 이름은 다음과 같습니다.
 
@@ -142,6 +144,13 @@ node scripts/verify-browser.mjs
 
 ## 배포 구조
 
-Cloudflare Worker **`sexagenary-cycle-art`**에서 정적 파일을 제공하도록 구성합니다. 저장소의 `main` 변경을 **Cloudflare Workers Builds의 GitHub 연결**에서 감지해 자동으로 검증·빌드·배포하는 구조를 사용하며, **GitHub Actions는 사용하지 않습니다**. 현재 연결과 실제 자동 배포는 검증 중입니다.
+Cloudflare Worker **`sexagenary-cycle-art`**에서 정적 파일을 제공합니다. 저장소의 `main` 변경을 **Cloudflare Workers Builds의 GitHub 연결**에서 감지해 자동으로 검증·빌드·배포하는 구조를 사용하며, **GitHub Actions는 사용하지 않습니다**. 첫 push가 `push_event`로 감지됐고 최초 Worker 소유권 인계를 마쳤습니다. 이어지는 문서 push로 일반 명령의 자동 배포를 재확인하고 있습니다.
+
+```text
+main 변경 감지
+  npm ci && npm test && npm run build
+  npx --yes cf@1.0.0-rc.6 deploy ./dist
+  세 도메인에서 같은 정적 자산 제공
+```
 
 `cloudflare.config.ts`가 Cloudflare CLI(`cf`) 설정의 기준입니다. 배포 결과를 확인할 때는 페이지가 열린다는 사실뿐 아니라 `version.json`의 커밋, 세 호스트의 HTTPS 응답, 다단계 영문 호스트의 인증서 범위를 함께 확인합니다. 실제 완료 여부는 이 README의 배포 상태와 [개발기](docs/DEVELOPMENT.md)에 기록합니다.

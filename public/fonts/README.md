@@ -6,7 +6,7 @@
 
 ## 출처와 선택 기준
 
-- 공식 배포 CSS: https://raw.githubusercontent.com/orioncactus/pretendard/main/packages/pretendard-gov/dist/web/variable/pretendardvariable-dynamic-subset.css
+- 공식 배포 CSS: https://raw.githubusercontent.com/orioncactus/pretendard/main/packages/pretendard-gov/dist/web/variable/pretendardvariable-gov-dynamic-subset.css
 - 공식 바이너리 경로: https://raw.githubusercontent.com/orioncactus/pretendard/main/packages/pretendard-gov/dist/web/variable/woff2-dynamic-subset/
 - 본문에 적용하는 CSS: [pretendard-gov.css](./pretendard-gov.css)
 - 선택 방식: 현재 앱의 HTML·CSS·소스에 포함된 문자와 공식 `unicode-range`가 겹치는 32개 `@font-face` 블록을 원문 그대로 골랐다. 각 블록에 연결된 공식 WOFF2 파일도 그대로 내려받았다.
