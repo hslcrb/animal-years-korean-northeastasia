@@ -1,434 +1,413 @@
-import { STEMS, BRANCHES, mod, cycleAt, forYear, indexForPair, yearInCycle, getCycle } from './cycle.mjs';
-import { SOURCES, QUIZ, CULTURES } from './content.mjs';
+import { STEMS, BRANCHES, cycleAt, forYear, getCycle, indexForPair, yearInCycle, mod } from './cycle.mjs';
+import { SOURCES } from './content.mjs';
 import { zodiacArt } from './zodiac-art.mjs';
+import { centreIn, quadraticPath, observeConnections } from './connections.mjs';
+import { createGuide } from './guide.mjs';
 
-const $ = (selector, context = document) => context.querySelector(selector);
-const $$ = (selector, context = document) => [...context.querySelectorAll(selector)];
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+const SVG = 'http://www.w3.org/2000/svg';
+const COLORS = ['#a4d7c5', '#efb0bd', '#e8d09a', '#b4d3e9', '#c6b7e3'];
+const PRACTICE = [0, 1, 42, 34, 59];
 const MIN_YEAR = 1900;
 const MAX_YEAR = 2100;
-const currentYear = Math.max(MIN_YEAR, Math.min(MAX_YEAR, Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Seoul' }).format(new Date()))));
-const queryYear = Number(new URL(location.href).searchParams.get('year'));
-const initialYear = Number.isInteger(queryYear) && queryYear >= MIN_YEAR && queryYear <= MAX_YEAR ? queryYear : currentYear;
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
-const state = {
-  year: initialYear,
-  playing: false,
-  timer: null,
-  reducedMotion: motionQuery.matches,
-  motionOverride: false,
-  culture: 'korea',
-  selectedAnimal: forYear(initialYear).branchIndex,
-  filter: 'all',
-  labStep: 0,
-  quizIndex: 0,
-  answers: Array(QUIZ.length).fill(null),
-};
-const elementNames = { 목: '나무', 화: '불', 토: '흙', 금: '쇠', 수: '물' };
-const colorNames = { 푸른: '푸른색', 붉은: '붉은색', 노란: '노란색', 흰: '흰색', 검은: '검은색' };
-const wheel = $('#time-wheel');
-let toastTimer;
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+let manualMotion = false;
+try { manualMotion = localStorage.getItem('ganji-reduced-motion') === 'true'; } catch {}
+const currentYear = Number(new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'Asia/Seoul' }).format(new Date()));
+function yearFromURL() {
+  const raw = new URL(location.href).searchParams.get('year');
+  const value = raw === null ? currentYear : Number(raw);
+  return Number.isInteger(value) && value >= MIN_YEAR && value <= MAX_YEAR ? value : Math.max(MIN_YEAR, Math.min(MAX_YEAR, currentYear));
 }
+const state = { year: yearFromURL(), mode: 'explore', pending: null, drag: null, practice: 0, completed: [], solved: false, hints: true };
+const matrix = $('#matrix');
+const layer = $('#connection-layer');
+const paths = $('#connection-paths');
+const ghost = $('#guide-path');
+const dragPath = $('#drag-path');
+let ignoreClickUntil = 0;
+let guide;
+const tone = (stem) => Math.floor(stem / 2);
+const target = () => cycleAt(PRACTICE[state.practice]);
+const reduced = () => motionQuery.matches || manualMotion;
 
-function tell(message) {
-  clearTimeout(toastTimer);
-  const toast = $('#toast');
-  toast.textContent = message;
-  toast.hidden = false;
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
+function announce(text = '', error = false) {
+  $('#status-line').textContent = text;
+  $('#status-line').classList.toggle('error', error);
 }
-
-function position(radius, index, length) {
-  const angle = (index / length) * Math.PI * 2 - Math.PI / 2;
-  return [340 + Math.cos(angle) * radius, 340 + Math.sin(angle) * radius];
-}
-
-function prepareWheel() {
-  $('#wheel-ticks').innerHTML = Array.from({ length: 60 }, (_, index) => {
-    const [x1, y1] = position(index % 5 === 0 ? 298 : 305, index, 60);
-    const [x2, y2] = position(313, index, 60);
-    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8FA28B" stroke-width="${index % 5 === 0 ? 1.3 : .7}" data-tick="${index}"/>`;
-  }).join('');
-  for (const [kind, entries, radius, circleRadius] of [['stem', STEMS, 183, 28], ['branch', BRANCHES, 258, 30]]) {
-    $(`#${kind}-orbit`).innerHTML = entries.map((entry, index) => {
-      const [x, y] = position(radius, index, entries.length);
-      return `<g class="orbit-node" data-${kind}="${index}"><g class="upright" style="transform-origin:${x}px ${y}px"><circle cx="${x}" cy="${y}" r="${circleRadius}"/><text class="glyph" x="${x}" y="${y - 6}">${entry.hanja}</text><text class="small-label" x="${x}" y="${y + 17}">${entry.ko}${kind === 'branch' ? ` · ${entry.animal}` : ''}</text></g></g>`;
-    }).join('');
-  }
-}
-
-function renderWheel(entry) {
-  for (const [kind, length, activeIndex] of [['stem', 10, entry.stemIndex], ['branch', 12, entry.branchIndex]]) {
-    // A continuous angle keeps wraparound 59 -> 0 moving forward without a reverse spin.
-    const rotation = -(state.year - 1984) * (360 / length);
-    const orbit = $(`#${kind}-orbit`);
-    orbit.style.transform = `rotate(${rotation}deg)`;
-    $$('.upright', orbit).forEach((label) => { label.style.transform = `rotate(${-rotation}deg)`; });
-    $$(`[data-${kind}]`, orbit).forEach((node) => node.classList.toggle('active', Number(node.dataset[kind]) === activeIndex));
-  }
-  $$('[data-tick]').forEach((tick) => {
-    const active = Number(tick.dataset.tick) === entry.index;
-    tick.setAttribute('stroke', active ? '#B44B40' : '#8FA28B');
-    tick.setAttribute('stroke-width', active ? '3.5' : Number(tick.dataset.tick) % 5 === 0 ? '1.3' : '.7');
-  });
-  $('#center-year').textContent = state.year;
-  $('#center-art').innerHTML = zodiacArt(entry.branchIndex);
-  $('#center-ko').textContent = entry.ko;
-  $('#center-hanja').textContent = entry.hanja;
-  $('#center-caption').textContent = `${entry.colorName} ${entry.animal}의 해`;
-  wheel.setAttribute('aria-valuenow', String(state.year));
-  wheel.setAttribute('aria-valuetext', `${state.year}년 ${entry.ko}, ${entry.animal}띠, ${entry.ordinal}번째 간지`);
-}
-
-function renderReading(entry) {
-  $('#reading-year').textContent = `${state.year}년`;
-  $('#reading-name').textContent = `${entry.ko}년`;
-  $('#reading-stem').textContent = `${entry.stem.ko} ${entry.stem.hanja}`;
-  $('#reading-element').textContent = `${elementNames[entry.element]}의 상징 · ${colorNames[entry.colorName]}`;
-  $('#reading-branch').textContent = `${entry.branch.ko} ${entry.branch.hanja}`;
-  $('#reading-animal').textContent = entry.animal;
-  $('#reading-result').textContent = `${entry.colorName} ${entry.animal}의 해`;
-  $('#reading-ordinal').textContent = `60개 중 ${entry.ordinal}번째`;
-}
-
-function renderYear() {
-  const entry = forYear(state.year);
-  $('#year-input').value = state.year;
-  $('#year-range').value = state.year;
-  $('#year-input').removeAttribute('aria-invalid');
-  $('#year-feedback').textContent = '';
-  $$('[data-step]').forEach((button) => {
-    const target = state.year + Number(button.dataset.step);
-    button.disabled = target < MIN_YEAR || target > MAX_YEAR;
-  });
-  renderWheel(entry);
-  renderReading(entry);
-  renderTable();
-  renderGallery();
-}
-
-function setYear(value, { pause = true, updateUrl = true, syncAnimal = true } = {}) {
-  if (!Number.isInteger(value) || value < MIN_YEAR || value > MAX_YEAR) return false;
-  if (pause) stopPlayback();
-  state.year = value;
-  if (syncAnimal) state.selectedAnimal = forYear(value).branchIndex;
-  renderYear();
-  if (updateUrl) {
-    const url = new URL(location.href);
-    url.searchParams.set('year', String(value));
-    history.replaceState({}, '', url);
-  }
-  return true;
-}
-
-function boundedYear(value) { return Math.max(MIN_YEAR, Math.min(MAX_YEAR, value)); }
-
-function handleYearInput() {
-  const input = $('#year-input');
-  if (input.value.trim() === '' || !setYear(Number(input.value))) {
-    stopPlayback();
-    input.setAttribute('aria-invalid', 'true');
-    $('#year-feedback').textContent = '1900부터 2100까지의 연도를 정수로 입력해 주세요.';
-  }
-}
-
-function renderPlayButton() {
-  $('#play-toggle').setAttribute('aria-pressed', String(state.playing));
-  $('#play-symbol').textContent = state.playing ? 'Ⅱ' : '▶';
-  $('#play-label').textContent = state.playing ? '잠시 멈추기' : '시간 흘려보기';
-  // Continuous playback should not repeatedly interrupt screen readers.
-  $('.reading-strip').setAttribute('aria-live', state.playing ? 'off' : 'polite');
-  $('#animal-detail').setAttribute('aria-live', state.playing ? 'off' : 'polite');
-}
-
-function stopPlayback() {
-  clearInterval(state.timer);
-  state.timer = null;
-  state.playing = false;
-  renderPlayButton();
-}
-
-function startPlayback() {
-  if (state.year >= MAX_YEAR) { tell('2100년까지 왔어요. 이전 연도로 이동하면 다시 흘려볼 수 있어요.'); return; }
-  clearInterval(state.timer);
-  state.playing = true;
-  renderPlayButton();
-  state.timer = setInterval(() => {
-    if (state.year >= MAX_YEAR) { stopPlayback(); return; }
-    setYear(state.year + 1, { pause: false });
-    if (state.year === MAX_YEAR) stopPlayback();
-  }, Number($('#play-speed').value));
-}
-
-function renderMotion() {
-  document.body.classList.toggle('reduced-motion', state.reducedMotion);
-  $('#motion-toggle').setAttribute('aria-pressed', String(state.reducedMotion));
-  $('#motion-toggle').title = state.reducedMotion ? '회전 애니메이션이 줄어든 상태' : '회전 애니메이션 줄이기';
-}
-
-function prepareTracks() {
-  for (const [kind, entries] of [['stem', STEMS], ['branch', BRANCHES]]) {
-    $(`#${kind}-track`).innerHTML = entries.map((entry, index) => `<div class="track-token" data-${kind}-token="${index}"><b>${entry.hanja}</b><span>${entry.ko}</span></div>`).join('');
-  }
-}
-
-function renderLab() {
-  const entry = cycleAt(state.labStep);
-  $$('[data-stem-token]').forEach((node) => node.classList.toggle('active', Number(node.dataset.stemToken) === entry.stemIndex));
-  $$('[data-branch-token]').forEach((node) => node.classList.toggle('active', Number(node.dataset.branchToken) === entry.branchIndex));
-  $('#stem-laps').textContent = Math.floor(state.labStep / 10);
-  $('#branch-laps').textContent = Math.floor(state.labStep / 12);
-  $('#lab-count').textContent = state.labStep ? `${state.labStep}칸 뒤` : '출발';
-  $('#lab-pair').innerHTML = `${entry.ko} <small>${entry.hanja}</small>`;
-  let comment = '두 순서가 함께 한 칸씩 움직이고 있어요.';
-  if (state.labStep === 0) comment = '두 고리가 처음 만난 자리예요.';
-  else if (state.labStep === 60) comment = '다시 갑자! 천간 6바퀴, 지지 5바퀴를 돌았어요.';
-  else if (state.labStep % 12 === 0) comment = '쥐는 돌아왔지만, 앞 글자는 아직 달라요.';
-  else if (state.labStep % 10 === 0) comment = '갑은 돌아왔지만, 뒷 글자는 아직 달라요.';
-  $('#lab-comment').textContent = comment;
-  $('#lab-range').value = state.labStep;
-  $('#lab-step-label').textContent = `${state.labStep} / 60`;
-  $('#lab-next').disabled = state.labStep === 60;
-  $('#lab-reset').disabled = state.labStep === 0;
-}
-
-function preparePair() {
-  for (const [kind, entries] of [['stem', STEMS], ['branch', BRANCHES]]) {
-    $(`#pair-${kind}`).innerHTML = entries.map((entry, index) => `<option value="${index}">${entry.ko} ${entry.hanja} · ${entry.yinYang}</option>`).join('');
-  }
-  $('#pair-branch').value = '1';
-  renderPair();
-}
-
-function renderPair() {
-  const stemIndex = Number($('#pair-stem').value);
-  const branchIndex = Number($('#pair-branch').value);
-  const index = indexForPair(stemIndex, branchIndex);
-  const output = $('#pair-result');
-  const name = STEMS[stemIndex].ko + BRANCHES[branchIndex].ko;
-  output.classList.toggle('invalid', index === null);
-  output.textContent = index === null
-    ? `${name}: 함께 도는 순서에서는 만나지 않아요. 음양이 다른 조합이에요.`
-    : `${name}: ${index + 1}번째로 만나는 짝! 둘 다 ${STEMS[stemIndex].yinYang}이에요.`;
-}
-
-function cultureState() { return CULTURES.find((culture) => culture.id === state.culture); }
-
-function renderGallery() {
-  const culture = cultureState();
-  $('#zodiac-gallery').innerHTML = BRANCHES.map((entry, index) => {
-    const animal = culture.overrides[index] || entry.animal;
-    return `<button type="button" class="zodiac-card" data-animal="${index}" aria-pressed="${index === state.selectedAnimal}" aria-label="${index + 1}번째 ${entry.ko} ${entry.hanja}, ${animal}"><span class="animal-index">${String(index + 1).padStart(2, '0')}</span>${culture.overrides[index] ? '<span class="culture-variation">다른 모습</span>' : ''}${zodiacArt(index, culture.overrides[index])}<span class="zodiac-card-label"><b>${animal}</b><span>${entry.ko} ${entry.hanja}</span></span></button>`;
-  }).join('');
-  const selected = BRANCHES[state.selectedAnimal];
-  const animal = culture.overrides[state.selectedAnimal] || selected.animal;
-  const difference = culture.overrides[state.selectedAnimal] ? `한국의 ${selected.animal} 자리를 ${culture.label}에서는 ${animal}로 표현해요.` : `열두 지지 중 ${state.selectedAnimal + 1}번째예요. 같은 지지는 12년마다 돌아옵니다.`;
-  $('#animal-detail').innerHTML = `<span class="detail-glyph" aria-hidden="true">${selected.hanja}</span><div><h3>${selected.ko} · ${animal}</h3><p>${difference}</p></div><button class="text-link" type="button" id="find-animal-year">다이얼에서 이 지지 찾기 <span aria-hidden="true">↗</span></button>`;
-  $('#culture-note').textContent = `${culture.note} 위의 연도 다이얼과 60갑자표는 한국의 동물 표현을 유지합니다.`;
-  $$('[data-culture]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.culture === state.culture)));
-}
-
-function nearestYearFor(kind, target) {
-  const length = kind === 'stem' ? 10 : 12;
-  const currentIndex = kind === 'stem' ? forYear(state.year).stemIndex : forYear(state.year).branchIndex;
-  const forward = mod(target - currentIndex, length);
-  const candidates = [state.year + forward, state.year + forward - length].filter((year) => year >= MIN_YEAR && year <= MAX_YEAR);
-  candidates.sort((a, b) => Math.abs(a - state.year) - Math.abs(b - state.year));
-  return candidates[0] ?? state.year;
-}
-
-function renderTable() {
-  const start = yearInCycle(0, state.year);
-  $('#cycle-period').textContent = `${start}–${start + 59}`;
-  $('#sixty-grid').innerHTML = getCycle().map((entry) => {
-    const year = start + entry.index;
-    const outOfRange = year < MIN_YEAR || year > MAX_YEAR;
-    const hidden = state.filter !== 'all' && Number(state.filter) !== entry.branchIndex;
-    return `<button type="button" class="cycle-cell" data-year="${year}" style="--element-color:${entry.stem.color}" aria-pressed="${year === state.year}" aria-label="${entry.ordinal}번째 ${entry.ko} ${entry.hanja}, ${year}년, ${entry.animal}띠${outOfRange ? ', 탐색 범위 밖' : ''}" ${outOfRange ? 'disabled' : ''} ${hidden ? 'hidden' : ''}><span class="cycle-number">${String(entry.ordinal).padStart(2, '0')}</span><b>${entry.ko}</b><span class="cycle-hanja">${entry.hanja}</span><span class="cycle-year">${year}년 · ${entry.animal}</span></button>`;
-  }).join('');
-}
-
-function downloadTable() {
-  const start = yearInCycle(0, state.year);
-  const rows = [['순번', '연도', '간지', '한자', '천간', '지지', '띠', '전통 오행', '전통 색']];
-  getCycle().forEach((entry) => rows.push([entry.ordinal, start + entry.index, entry.ko, entry.hanja, entry.stem.ko, entry.branch.ko, entry.animal, entry.element, entry.colorName]));
-  const csv = '\uFEFF' + rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n') + '\r\n';
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `sexagenary-cycle-${start}-${start + 59}.csv`;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  tell(`${start}년부터 ${start + 59}년까지의 60갑자표를 저장했어요.`);
-}
-
-function renderQuiz({ focus = false } = {}) {
-  const question = QUIZ[state.quizIndex];
-  $('#quiz-progress').innerHTML = QUIZ.map((_, index) => `<span class="quiz-dot ${index === state.quizIndex ? 'current' : state.answers[index] !== null ? 'done' : ''}" aria-label="${index + 1}번 ${state.answers[index] !== null ? '답변 완료' : index === state.quizIndex ? '풀고 있는 문제' : '남은 문제'}"></span>`).join('');
-  if (!question) {
-    const score = state.answers.filter((answer, index) => answer === QUIZ[index].answer).length;
-    $('#quiz-stage').innerHTML = `<p class="quiz-counter">다섯 가지 발견, 완료</p><h3 tabindex="-1" id="quiz-question">시간의 규칙을 한 바퀴 만났어요.</h3><p class="quiz-score">${score}<small> / ${QUIZ.length}</small></p><p class="quiz-finish-note">동물은 12년, 천간은 10년, 같은 간지는 60년.<br>외우는 것보다, 직접 움직여 본 감각을 기억해요.</p><button type="button" class="button primary" id="quiz-restart">다시 풀어보기</button>`;
-  } else {
-    const selected = state.answers[state.quizIndex];
-    const answered = selected !== null;
-    $('#quiz-stage').innerHTML = `<p class="quiz-counter">${state.quizIndex + 1} / ${QUIZ.length}</p><h3 tabindex="-1" id="quiz-question">${question.question}</h3><div class="quiz-options" role="group" aria-labelledby="quiz-question">${question.options.map((option, index) => `<button type="button" class="quiz-option ${answered && index === question.answer ? 'correct' : answered && selected === index ? 'wrong' : ''}" data-answer="${index}" ${answered ? 'disabled' : ''} aria-pressed="${selected === index}"><span aria-hidden="true">${answered && index === question.answer ? '✓' : String.fromCharCode(65 + index)}</span><span>${option}${answered && index === question.answer ? ' · 정답' : answered && selected === index ? ' · 내가 고른 답' : ''}</span></button>`).join('')}</div>${answered ? `<div class="quiz-feedback" role="status"><strong>${selected === question.answer ? '맞아요! 규칙이 보이기 시작했죠?' : '괜찮아요. 이 차이를 발견하면 돼요.'}</strong><p>${question.explanation}</p></div><button type="button" class="button primary" id="quiz-next">${state.quizIndex === QUIZ.length - 1 ? '결과 보기' : '다음 질문'}</button>` : ''}`;
-  }
-  if (focus) $('#quiz-question').focus({ preventScroll: true });
-}
-
-function renderSources() {
-  $('#sources-list').innerHTML = SOURCES.map((source) => `<a class="source-row" id="source-${source.id}" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer"><div><span class="source-organization">${source.organization}</span><b>${source.title}</b><p>${source.note}</p></div><span aria-hidden="true">↗</span><span class="sr-only">새 탭에서 열기</span></a>`).join('');
-}
-
-function goToWheel() {
-  $('#explore').scrollIntoView({ behavior: state.reducedMotion ? 'instant' : 'smooth', block: 'start' });
-  $('#year-input').focus({ preventScroll: true });
-}
-
-function setupWheelInteraction() {
-  let gesture = null;
-  const angleFor = (event) => {
-    const box = wheel.getBoundingClientRect();
-    return Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2);
-  };
-  wheel.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
-    stopPlayback();
-    const box = wheel.getBoundingClientRect();
-    const radius = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
-    if (radius < box.width * .23 || radius > box.width * .49) return;
-    const node = event.target.closest('[data-stem],[data-branch]');
-    gesture = { pointerId: event.pointerId, angle: angleFor(event), total: 0, startYear: state.year, moved: false, x: event.clientX, y: event.clientY, node };
-    wheel.setPointerCapture(event.pointerId);
-    $('#wheel-shell').classList.add('dragging');
-  });
-  wheel.addEventListener('pointermove', (event) => {
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    const angle = angleFor(event);
-    let delta = angle - gesture.angle;
-    if (delta > Math.PI) delta -= Math.PI * 2;
-    if (delta < -Math.PI) delta += Math.PI * 2;
-    gesture.total += delta;
-    gesture.angle = angle;
-    if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 5) gesture.moved = true;
-    if (gesture.moved) {
-      // Match the hand's clockwise movement while the selected pair stays at the top.
-      const step = Math.round(-gesture.total / (Math.PI / 30));
-      const year = boundedYear(gesture.startYear + step);
-      if (year !== state.year) setYear(year);
-    }
-  });
-  const endGesture = (event) => {
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    if (event.type === 'pointerup' && !gesture.moved && gesture.node) {
-      const kind = gesture.node.hasAttribute('data-stem') ? 'stem' : 'branch';
-      setYear(nearestYearFor(kind, Number(gesture.node.dataset[kind])));
-    }
-    if (wheel.hasPointerCapture(event.pointerId)) wheel.releasePointerCapture(event.pointerId);
-    gesture = null;
-    $('#wheel-shell').classList.remove('dragging');
-  };
-  wheel.addEventListener('pointerup', endGesture);
-  wheel.addEventListener('pointercancel', endGesture);
-  wheel.addEventListener('lostpointercapture', endGesture);
-  wheel.addEventListener('keydown', (event) => {
-    const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 12, PageDown: -12 }[event.key];
-    if (delta !== undefined) { event.preventDefault(); setYear(boundedYear(state.year + delta)); }
-    else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); setYear(event.key === 'Home' ? MIN_YEAR : MAX_YEAR); }
-  });
-}
-
-$('#year-input').addEventListener('change', handleYearInput);
-$('#year-input').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') { event.preventDefault(); handleYearInput(); }
-  else if (event.key === 'Escape') { $('#year-input').value = state.year; $('#year-input').removeAttribute('aria-invalid'); $('#year-feedback').textContent = ''; }
-});
-$('#year-range').addEventListener('input', (event) => setYear(Number(event.target.value)));
-$$('[data-step]').forEach((button) => button.addEventListener('click', () => setYear(state.year + Number(button.dataset.step))));
-$('#this-year').addEventListener('click', () => setYear(currentYear));
-$('#play-toggle').addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
-$('#play-speed').addEventListener('change', () => { if (state.playing) startPlayback(); });
-// Preserve partially typed years and keyboard focus when the learner starts
-// another action. Only the playback button and speed chooser can keep playing.
-for (const eventName of ['pointerdown', 'focusin']) {
-  document.addEventListener(eventName, (event) => {
-    if (state.playing && !event.target.closest('#play-toggle, #play-speed')) stopPlayback();
-  });
-}
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlayback(); });
-addEventListener('pagehide', stopPlayback);
-$('#motion-toggle').addEventListener('click', () => { state.motionOverride = true; state.reducedMotion = !state.reducedMotion; renderMotion(); });
-motionQuery.addEventListener('change', (event) => { if (!state.motionOverride) { state.reducedMotion = event.matches; renderMotion(); } });
-$('#share-year').addEventListener('click', async () => {
+function updateURL() {
   const url = new URL(location.href);
   url.searchParams.set('year', String(state.year));
-  url.hash = 'explore';
-  try { await navigator.clipboard.writeText(url.toString()); tell(`${state.year}년으로 바로 오는 링크를 복사했어요.`); }
-  catch { tell('이 브라우저에서는 자동 복사가 막혀 있어요. 주소창의 연도 링크를 복사해 주세요.'); }
+  history.replaceState(null, '', url);
+  $('.legacy-link').href = `/legacy/?year=${state.year}`;
+}
+function supportedYear(index) {
+  let year = yearInCycle(index, state.year);
+  if (year < MIN_YEAR) year += 60;
+  if (year > MAX_YEAR) year -= 60;
+  return year;
+}
+
+// The model supplies every name and every valid pair. No second calendar table.
+$('#column-heads').insertAdjacentHTML('beforeend', STEMS.map((stem, i) => `<button type="button" id="stem-${i}" class="stem-node tone-${tone(i)}" data-stem="${i}" aria-label="천간 ${stem.ko} ${stem.hanja}, ${stem.element}, ${stem.yinYang}. 선택하거나 동물까지 끌어서 연결" aria-pressed="false"><span>${stem.ko}</span><small>${stem.hanja}</small></button>`).join(''));
+$('#matrix-rows').innerHTML = BRANCHES.map((branch, b) => `<div class="matrix-row" data-row="${b}"><button type="button" id="branch-${b}" class="branch-node" data-branch="${b}" aria-label="지지 ${branch.ko} ${branch.hanja}, ${branch.animal}. 선택한 천간과 연결" aria-pressed="false">${zodiacArt(b)}<span><span class="branch-letter">${branch.ko}<small>${branch.hanja}</small></span><span class="branch-animal">${branch.animal}</span></span></button>${STEMS.map((_, s) => {
+  const index = indexForPair(s, b);
+  if (index === null) return '<span class="empty-cell" aria-hidden="true"></span>';
+  const pair = cycleAt(index);
+  return `<button type="button" id="pair-${index}" class="pair-cell tone-${tone(s)}" data-index="${index}" data-s="${s}" data-b="${b}" aria-label="${pair.ko} ${pair.hanja}, ${pair.ordinal}번째, ${pair.animal}띠" aria-pressed="false" tabindex="-1"><span class="cell-name">${pair.ko}</span></button>`;
+}).join('')}</div>`).join('');
+$('#source-links').innerHTML = SOURCES.map((source) => `<a class="source-link" href="${source.url.replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer"><span><strong>${source.organization}</strong><small>${source.title}</small></span><span aria-hidden="true">↗</span></a>`).join('');
+const stemNodes = $$('.stem-node');
+const branchNodes = $$('.branch-node');
+const pairNodes = $$('.pair-cell');
+
+function endpoints(s, b) {
+  const box = matrix.getBoundingClientRect();
+  const sr = stemNodes[s].getBoundingClientRect();
+  const br = branchNodes[b].getBoundingClientRect();
+  const start = centreIn(box, sr);
+  const end = centreIn(box, br);
+  start.y = sr.bottom - box.top - 2;
+  end.x = br.right - box.left - (window.innerWidth <= 540 ? 1.5 : 7.5);
+  return { start, end };
+}
+function elbowPath(s, b, lane = 0) {
+  const { start, end } = endpoints(s, b);
+  const y = end.y + lane;
+  const r = Math.min(12, Math.max(2, (y - start.y) / 2), (start.x - end.x) / 3);
+  return `M ${start.x} ${start.y} V ${y - r} Q ${start.x} ${y} ${start.x - r} ${y} H ${end.x + 12} Q ${end.x + 3} ${y} ${end.x} ${end.y}`;
+}
+function addPath(entry, { lane = 0, current = false, animate = false } = {}) {
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', elbowPath(entry.stemIndex, entry.branchIndex, lane));
+  path.setAttribute('stroke', COLORS[tone(entry.stemIndex)]);
+  path.setAttribute('class', `connection-line${current ? ' is-current' : ''}`);
+  path.dataset.index = String(entry.index);
+  paths.append(path);
+  if (animate && current && !reduced()) {
+    const pulse = path.cloneNode();
+    pulse.setAttribute('class', 'connection-pulse');
+    pulse.setAttribute('stroke', '#ffffff');
+    const length = Math.ceil(path.getTotalLength());
+    pulse.style.setProperty('--path-length', `${length}px`);
+    pulse.style.setProperty('--beam-travel', String(-(length + 38)));
+    pulse.addEventListener('animationend', () => pulse.remove(), { once: true });
+    paths.append(pulse);
+  }
+}
+function drawConnections(animate = false) {
+  const box = matrix.getBoundingClientRect();
+  layer.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+  paths.replaceChildren();
+  const selected = forYear(state.year);
+  if (state.mode === 'explore') {
+    const related = getCycle().filter((entry) => entry.branchIndex === selected.branchIndex).sort((a, b) => a.stemIndex - b.stemIndex);
+    related.filter((entry) => entry.index !== selected.index).forEach((entry) => {
+      const lane = (tone(entry.stemIndex) - tone(selected.stemIndex)) * (box.width < 500 ? 2.5 : 3.5);
+      addPath(entry, { lane });
+    });
+    addPath(selected, { current: true, animate });
+  } else {
+    state.completed.forEach((index) => addPath(cycleAt(index), { current: index === target().index, animate }));
+  }
+  if (state.mode === 'practice' && state.hints && !state.solved) {
+    const entry = target();
+    ghost.setAttribute('d', elbowPath(entry.stemIndex, entry.branchIndex));
+  } else ghost.removeAttribute('d');
+  if (state.drag?.moved) drawDrag(state.drag.x, state.drag.y);
+  else dragPath.removeAttribute('d');
+}
+function render(animate = false) {
+  const entry = forYear(state.year);
+  const practice = state.mode === 'practice';
+  $('#app').classList.toggle('is-practice', practice);
+  $('#learning-board').setAttribute('aria-labelledby', `${state.mode}-tab`);
+  $$('[data-mode]').forEach((button) => { const selected = button.dataset.mode === state.mode; button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1; });
+  ['equation', 'cycle-count', 'explore-controls', 'mode-note'].forEach((id) => $(`#${id}`).hidden = practice);
+  ['practice-target', 'practice-controls', 'practice-progress', 'hint-toggle'].forEach((id) => $(`#${id}`).hidden = !practice);
+  $('#result-stem').innerHTML = `${entry.stem.ko} <small>${entry.stem.hanja}</small>`;
+  $('#result-branch').innerHTML = `${entry.branch.ko} <small>${entry.branch.hanja}</small>`;
+  $('#result-name').textContent = entry.ko;
+  $('#result-animal').textContent = entry.animal;
+  $('#cycle-count').innerHTML = `<b>${entry.ordinal}</b><span>/ 60</span>`;
+  $('#cycle-count').setAttribute('aria-label', `60개 중 ${entry.ordinal}번째`);
+  $('#year-input').value = state.year;
+  $('#year-input').removeAttribute('aria-invalid');
+  $('#year-range').value = state.year;
+  $('#year-range').style.setProperty('--progress', `${(state.year - MIN_YEAR) / 2}%`);
+  $('#year-range').setAttribute('aria-valuetext', `${state.year}년 ${entry.ko}, ${entry.animal}띠`);
+  $$('[data-step]').forEach((button) => { const next = state.year + Number(button.dataset.step); button.disabled = next < MIN_YEAR || next > MAX_YEAR; });
+  stemNodes.forEach((node, s) => {
+    const selected = state.pending === s || (!practice && state.pending === null && entry.stemIndex === s);
+    node.classList.toggle('is-selected', selected);
+    node.classList.toggle('is-pending', state.pending === s);
+    node.classList.remove('is-wrong');
+    node.setAttribute('aria-pressed', String(selected));
+  });
+  branchNodes.forEach((node, b) => {
+    const selected = !practice && b === entry.branchIndex;
+    node.classList.toggle('is-selected', selected);
+    node.classList.remove('is-wrong', 'is-target');
+    node.setAttribute('aria-pressed', String(selected));
+  });
+  pairNodes.forEach((node) => {
+    const index = Number(node.dataset.index);
+    const completed = state.completed.includes(index);
+    const active = practice ? state.solved && index === target().index : index === entry.index;
+    node.classList.toggle('is-selected', active);
+    node.classList.toggle('same-branch', !practice && Number(node.dataset.b) === entry.branchIndex);
+    node.classList.toggle('is-complete', practice && completed);
+    node.classList.toggle('is-guide-target', practice && state.hints && !state.solved && index === target().index);
+    node.setAttribute('aria-pressed', String(active));
+    node.tabIndex = !practice && active ? 0 : -1;
+    node.setAttribute('aria-disabled', String(practice));
+  });
+  if (practice) {
+    const t = target();
+    const finished = state.solved && state.practice === PRACTICE.length - 1;
+    $('#practice-prefix').textContent = finished ? '연결 완료' : state.solved ? '잘 이었어요' : '이어 볼 이름';
+    $('#target-name').textContent = finished ? `${PRACTICE.length}개` : t.ko;
+    $('#practice-count').textContent = `${state.practice + 1} / ${PRACTICE.length}`;
+    $('#practice-progress').innerHTML = PRACTICE.map((index, i) => `<i class="${state.completed.includes(index) ? 'is-done' : i === state.practice ? 'is-current' : ''}" aria-hidden="true"></i>`).join('');
+    $('#practice-progress').setAttribute('aria-label', `${PRACTICE.length}개 중 ${state.completed.length}개 연결 완료`);
+    $('#hint-toggle').setAttribute('aria-pressed', String(state.hints));
+    $('#hint-toggle').disabled = state.solved;
+    $('#practice-next').hidden = !state.solved;
+    $('#practice-next').innerHTML = finished ? '살펴보기 <span aria-hidden="true">→</span>' : '다음 연결 <span aria-hidden="true">→</span>';
+    $('#practice-instruction').textContent = finished ? '이제 원하는 두 글자를 이어 보세요.' : state.solved ? `${t.stem.ko} + ${t.branch.ko} = ${t.ko} · ${t.animal}띠` : state.pending !== null ? `왼쪽 ${t.branch.ko}·${t.animal}에 연결해 보세요.` : `위의 ${t.stem.ko}에서 왼쪽 ${t.branch.ko}까지 끌어 보세요.`;
+    $('#board-caption').textContent = state.solved ? `${t.ko} ${t.hanja}` : '끌어서 잇거나, 두 곳을 차례로 누르세요';
+    $('#board-action-hint').textContent = state.hints && !state.solved ? '점선을 따라' : '';
+  } else {
+    $('#board-caption').textContent = `${entry.animal}띠의 다섯 가지 간지`;
+    $('#board-action-hint').textContent = '글자나 동물을 눌러 보세요';
+  }
+  drawConnections(animate);
+  guide?.position();
+}
+function setYear(year, { message = '', animate = true } = {}) {
+  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) return false;
+  state.year = year;
+  state.pending = null;
+  render(animate);
+  updateURL();
+  announce(message);
+  return true;
+}
+function setMode(mode, { keepGuide = false } = {}) {
+  if (!keepGuide) guide?.close({ restoreFocus: false });
+  state.mode = mode;
+  state.pending = null;
+  state.drag = null;
+  matrix.classList.remove('has-drag');
+  render();
+  announce();
+}
+function resetPractice() {
+  state.practice = 0;
+  state.completed = [];
+  state.solved = false;
+  state.hints = true;
+  state.pending = null;
+  render();
+  announce();
+}
+function chooseStem(s) {
+  if (state.mode === 'practice' && state.solved) { announce('다음 연결을 눌러 계속해요.'); return; }
+  state.pending = s;
+  render();
+  if (state.mode === 'practice' && s !== target().stemIndex) {
+    stemNodes[s].classList.add('is-wrong');
+    announce(`${target().ko}의 앞 글자 ${target().stem.ko}부터 골라요.`, true);
+  } else {
+    announce(`${STEMS[s].ko} 선택 · 왼쪽 동물에 연결하세요.`);
+    guide?.signal(`stem:${s}`);
+  }
+}
+function connectTo(b) {
+  if (state.pending === null) {
+    if (state.mode === 'practice') { announce('위의 천간을 먼저 선택하세요.'); return; }
+    const current = forYear(state.year);
+    const s = current.stemIndex % 2 === b % 2 ? current.stemIndex : (current.stemIndex + 1) % 10;
+    setYear(supportedYear(indexForPair(s, b)));
+    return;
+  }
+  const s = state.pending;
+  const index = indexForPair(s, b);
+  if (index === null) {
+    branchNodes[b].classList.add('is-wrong');
+    stemNodes[s].classList.add('is-wrong');
+    announce(`${STEMS[s].ko}${BRANCHES[b].ko}: 없는 짝이에요. 두 줄을 함께 한 칸씩 옮겨요.`, true);
+    return;
+  }
+  if (state.mode === 'practice' && index !== target().index) {
+    branchNodes[b].classList.add('is-wrong');
+    announce(`${cycleAt(index).ko}도 있는 짝이에요. 이번에는 ${target().ko}를 이어요.`, true);
+    return;
+  }
+  if (state.mode === 'practice') {
+    state.solved = true;
+    if (!state.completed.includes(index)) state.completed.push(index);
+  }
+  setYear(supportedYear(index), { message: `${STEMS[s].ko} + ${BRANCHES[b].ko} = ${cycleAt(index).ko}` });
+  guide?.signal(`pair:${index}`);
+  if (state.mode === 'practice' && !guide?.isOpen) $('#practice-next').focus({ preventScroll: true });
+}
+function hitBranch(x, y) {
+  const node = document.elementFromPoint(x, y)?.closest('[data-branch]');
+  return node ? Number(node.dataset.branch) : null;
+}
+function drawDrag(x, y) {
+  if (!state.drag) return;
+  const s = state.drag.stem;
+  const box = matrix.getBoundingClientRect();
+  const from = endpoints(s, 0).start;
+  const b = hitBranch(x, y);
+  branchNodes.forEach((node, i) => node.classList.toggle('is-target', i === b));
+  const d = b === null ? quadraticPath(from, { x: x - box.left, y: y - box.top }, 16) : elbowPath(s, b);
+  dragPath.setAttribute('d', d);
+  dragPath.setAttribute('stroke', COLORS[tone(s)]);
+  dragPath.style.stroke = COLORS[tone(s)];
+}
+
+stemNodes.forEach((node, s) => {
+  node.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0 || (state.mode === 'practice' && state.solved)) return;
+    state.drag = { stem: s, id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moved: false };
+    node.setPointerCapture(event.pointerId);
+    chooseStem(s);
+  });
+  node.addEventListener('click', (event) => { if ((event.detail === 0 || performance.now() >= ignoreClickUntil) && state.pending !== s) chooseStem(s); });
+  node.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); stemNodes[mod(s + (event.key === 'ArrowRight' ? 1 : -1), 10)].focus(); }
+    if (event.key === 'ArrowDown') { event.preventDefault(); branchNodes[0].focus(); }
+  });
 });
-$('#lab-next').addEventListener('click', () => { state.labStep = Math.min(60, state.labStep + 1); renderLab(); });
-$('#lab-reset').addEventListener('click', () => { state.labStep = 0; renderLab(); });
-$('#lab-range').addEventListener('input', (event) => { state.labStep = Number(event.target.value); renderLab(); });
-$$('[data-lab-step]').forEach((button) => button.addEventListener('click', () => { state.labStep = Number(button.dataset.labStep); renderLab(); }));
-$('#pair-stem').addEventListener('change', renderPair);
-$('#pair-branch').addEventListener('change', renderPair);
-$$('[data-culture]').forEach((button) => button.addEventListener('click', () => {
-  state.culture = button.dataset.culture;
-  if (state.culture === 'vietnam') state.selectedAnimal = 3;
-  if (state.culture === 'japan') state.selectedAnimal = 11;
-  renderGallery();
-}));
-$('#zodiac-gallery').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-animal]');
-  if (!button) return;
-  state.selectedAnimal = Number(button.dataset.animal);
-  renderGallery();
-  $(`[data-animal="${state.selectedAnimal}"]`).focus({ preventScroll: true });
+window.addEventListener('pointermove', (event) => {
+  const drag = state.drag;
+  if (!drag || event.pointerId !== drag.id) return;
+  drag.x = event.clientX; drag.y = event.clientY;
+  if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 7) drag.moved = true;
+  if (drag.moved) { matrix.classList.add('has-drag'); drawDrag(event.clientX, event.clientY); }
 });
-$('#animal-detail').addEventListener('click', (event) => {
-  if (!event.target.closest('#find-animal-year')) return;
-  setYear(nearestYearFor('branch', state.selectedAnimal));
-  goToWheel();
-});
-$('#animal-filter').insertAdjacentHTML('beforeend', BRANCHES.map((branch, index) => `<option value="${index}">${branch.animal} · ${branch.ko}${branch.hanja}</option>`).join(''));
-$('#animal-filter').addEventListener('change', (event) => { state.filter = event.target.value; renderTable(); });
-$('#sixty-grid').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-year]');
-  if (!button || button.disabled) return;
-  if (setYear(Number(button.dataset.year))) goToWheel();
-});
-$('#download-table').addEventListener('click', downloadTable);
-$('#quiz-stage').addEventListener('click', (event) => {
-  const answer = event.target.closest('[data-answer]');
-  if (answer && state.answers[state.quizIndex] === null) {
-    state.answers[state.quizIndex] = Number(answer.dataset.answer);
-    renderQuiz();
-    $('#quiz-next').focus({ preventScroll: true });
-  } else if (event.target.closest('#quiz-next')) {
-    state.quizIndex += 1;
-    renderQuiz({ focus: true });
-  } else if (event.target.closest('#quiz-restart')) {
-    state.quizIndex = 0;
-    state.answers.fill(null);
-    renderQuiz({ focus: true });
+window.addEventListener('pointerup', (event) => {
+  const drag = state.drag;
+  if (!drag || event.pointerId !== drag.id) return;
+  state.drag = null;
+  matrix.classList.remove('has-drag');
+  dragPath.removeAttribute('d');
+  branchNodes.forEach((node) => node.classList.remove('is-target'));
+  if (drag.moved) {
+    ignoreClickUntil = performance.now() + 350;
+    const b = hitBranch(event.clientX, event.clientY);
+    if (b !== null) connectTo(b);
+    else announce('왼쪽 동물 위에서 놓거나, 동물을 눌러 연결하세요.');
   }
 });
-addEventListener('popstate', () => {
-  const year = Number(new URL(location.href).searchParams.get('year'));
-  setYear(Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR ? year : currentYear, { updateUrl: false });
+window.addEventListener('pointercancel', () => { state.drag = null; state.pending = null; matrix.classList.remove('has-drag'); render(); });
+branchNodes.forEach((node, b) => {
+  node.addEventListener('click', () => connectTo(b));
+  node.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); branchNodes[mod(b + (event.key === 'ArrowDown' ? 1 : -1), 12)].focus(); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); stemNodes[state.pending ?? forYear(state.year).stemIndex].focus(); }
+  });
 });
+pairNodes.forEach((node) => {
+  node.addEventListener('click', () => {
+    if (state.mode === 'practice') { announce('위 글자에서 왼쪽 동물까지 이어 보세요.'); return; }
+    setYear(supportedYear(Number(node.dataset.index)));
+  });
+  node.addEventListener('keydown', (event) => {
+    if (state.mode !== 'explore') return;
+    const s = Number(node.dataset.s), b = Number(node.dataset.b);
+    let next = null;
+    if (event.key === 'ArrowRight') next = indexForPair(mod(s + 2, 10), b);
+    if (event.key === 'ArrowLeft') next = indexForPair(mod(s - 2, 10), b);
+    if (event.key === 'ArrowDown') next = indexForPair(s, mod(b + 2, 12));
+    if (event.key === 'ArrowUp') next = indexForPair(s, mod(b - 2, 12));
+    if (event.key === 'Home') next = indexForPair(b % 2, b);
+    if (event.key === 'End') next = indexForPair(8 + b % 2, b);
+    if (next !== null) { event.preventDefault(); setYear(supportedYear(next)); $(`#pair-${next}`).focus(); }
+  });
+});
+$$('[data-mode]').forEach((button) => {
+  button.addEventListener('click', () => setMode(button.dataset.mode));
+  button.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const mode = event.key === 'Home' ? 'explore' : event.key === 'End' ? 'practice' : state.mode === 'explore' ? 'practice' : 'explore';
+    setMode(mode); $(`#${mode}-tab`).focus();
+  });
+});
+$$('[data-step]').forEach((button) => button.addEventListener('click', () => {
+  const step = Number(button.dataset.step);
+  const old = forYear(state.year);
+  const next = state.year + step;
+  const message = step === 12 ? `${next}년 ${forYear(next).ko} · ${old.animal}띠는 같고 앞 글자는 달라요.` : step === 60 ? `${next}년 · ${old.ko}, 두 글자가 다시 같아요.` : '';
+  if (setYear(next, { message })) guide?.signal(`year:${step}`);
+}));
+function commitYear() {
+  const raw = $('#year-input').value.trim();
+  const year = Number(raw);
+  if (!raw || !Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
+    $('#year-input').setAttribute('aria-invalid', 'true');
+    announce('1900~2100 사이의 연도를 입력하세요.', true);
+    return;
+  }
+  setYear(year);
+}
+$('#year-input').addEventListener('change', commitYear);
+$('#year-input').addEventListener('keydown', (event) => { if (event.key === 'Enter') commitYear(); if (event.key === 'Escape') { $('#year-input').value = state.year; $('#year-input').removeAttribute('aria-invalid'); announce(); } });
+$('#year-range').addEventListener('input', (event) => setYear(Number(event.target.value)));
+$('#hint-toggle').addEventListener('click', () => { state.hints = !state.hints; render(); });
+$('#practice-reset').addEventListener('click', () => { guide?.close({ restoreFocus: false }); resetPractice(); stemNodes[0].focus({ preventScroll: true }); });
+$('#practice-next').addEventListener('click', () => {
+  if (!state.solved) return;
+  if (state.practice === PRACTICE.length - 1) { setMode('explore'); $('#explore-tab').focus(); return; }
+  state.practice += 1; state.solved = false; state.pending = null;
+  if (state.practice >= 2) state.hints = false;
+  render(); announce(); stemNodes[0].focus({ preventScroll: true });
+});
+function updateMotion() {
+  document.body.classList.toggle('reduce-motion', reduced());
+  $('#motion-toggle').setAttribute('aria-pressed', String(reduced()));
+}
+$('#motion-toggle').addEventListener('click', () => {
+  manualMotion = !reduced();
+  try { localStorage.setItem('ganji-reduced-motion', String(manualMotion)); } catch {}
+  updateMotion();
+  if (motionQuery.matches) announce('기기의 움직임 줄이기 설정이 적용되어 있어요.');
+});
+motionQuery.addEventListener('change', updateMotion);
+$('#sources-open').addEventListener('click', () => { guide?.close({ restoreFocus: false }); $('#sources').showModal(); });
+$('#sources-close').addEventListener('click', () => $('#sources').close());
+$('#sources').addEventListener('click', (event) => { const r = $('#sources').getBoundingClientRect(); if (event.target === $('#sources') && (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)) $('#sources').close(); });
+$('#sources').addEventListener('close', () => $('#sources-open').focus({ preventScroll: true }));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !guide?.isOpen && !$('#sources').open && state.pending !== null) { state.pending = null; state.drag = null; render(); announce('연결 선택을 해제했어요.'); }
+});
+window.addEventListener('popstate', () => { setMode('explore'); setYear(yearFromURL(), { animate: false }); });
 
-prepareWheel();
-prepareTracks();
-preparePair();
-renderMotion();
-renderLab();
-renderQuiz();
-renderSources();
-renderYear();
-setupWheelInteraction();
+guide = createGuide({
+  steps: [
+    { target: '#stem-0', accept: 'stem:0', copy: '위의 갑을 눌러요.', detail: '가로에는 천간 10개가 있어요.' },
+    { target: '#branch-0', accept: 'pair:0', copy: '왼쪽 자·쥐까지 이어요.', detail: '끌어서 놓거나, 자를 누르면 갑자.' },
+    { target: '#next-year', accept: 'year:1', copy: '다음 해를 눌러요.', detail: '앞뒤 글자가 함께 한 칸씩: 갑자 → 을축.' },
+    { target: '#jump-60', accept: 'year:60', copy: '60년을 건너뛰어 봐요.', detail: '두 글자가 모두 같아지는 순간이에요.' },
+  ],
+  onStep(index) {
+    if (index === 0) { setMode('practice', { keepGuide: true }); resetPractice(); }
+    if (index === 2) { setMode('explore', { keepGuide: true }); setYear(1984, { animate: false }); }
+  },
+  onClose() { state.drag = null; matrix.classList.remove('has-drag'); dragPath.removeAttribute('d'); },
+  onComplete() { announce(`60년 뒤에도 ${forYear(state.year).ko}. 같은 간지가 돌아왔어요.`); },
+});
+$('#guide-open').addEventListener('click', () => guide.start());
+updateMotion();
+render();
+updateURL();
+let cleanupConnections = observeConnections(matrix, [...stemNodes, ...branchNodes], () => drawConnections());
+window.addEventListener('pagehide', () => { cleanupConnections(); guide.close({ restoreFocus: false }); });
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) cleanupConnections = observeConnections(matrix, [...stemNodes, ...branchNodes], () => drawConnections());
+});
